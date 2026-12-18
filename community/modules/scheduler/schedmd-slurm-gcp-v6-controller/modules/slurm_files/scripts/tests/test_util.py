@@ -324,11 +324,44 @@ def test_nodeset_reservation_ok(nodeset, policies, expected):
                 required_nodes="node-[1-10],grob-pop-[2,1,44-77]"
             ),
         ),
+        (
+            # plain sbatch job
+            """JobId=42 JobName=train
+            JobState=PENDING
+            BatchFlag=1 Reboot=0 ExitCode=0:0""",
+            util.Job(id=42, name="train", job_state="PENDING", batch=True),
+        ),
+        (
+            # task of an sbatch job array; JobId differs from ArrayJobId
+            """JobId=45 ArrayJobId=42 ArrayTaskId=3 JobName=sweep
+            JobState=PENDING
+            BatchFlag=1 Reboot=0 ExitCode=0:0""",
+            util.Job(id=45, name="sweep", job_state="PENDING", batch=True, array_job_id=42),
+        ),
+        (
+            # srun/salloc job
+            """JobId=46 JobName=interactive
+            JobState=PENDING
+            BatchFlag=0 Reboot=0 ExitCode=0:0""",
+            util.Job(id=46, name="interactive", job_state="PENDING", batch=False),
+        ),
     ],
 )
 def test_parse_job_info(job_info, expected_job):
     lkp = util.Lookup(TstCfg())
     assert lkp._parse_job_info(job_info) == expected_job
+
+
+@pytest.mark.parametrize(
+    "job,expected",
+    [
+        (util.Job(id=42, batch=True), 42),
+        (util.Job(id=45, batch=True, array_job_id=42), 42),
+        (util.Job(id=46, batch=False), None),
+    ],
+)
+def test_job_batch_job_id(job, expected):
+    assert job.batch_job_id == expected
 
 
 @pytest.mark.parametrize(

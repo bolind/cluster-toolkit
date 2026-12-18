@@ -27,6 +27,27 @@ import error_handler
 import resume
 from resume import ResumeData, ResumeJobData, BulkChunk, PlacementAndNodes
 
+@pytest.mark.parametrize(
+  "job_id,job,expected",
+  [
+    (None, None, None),
+    # sbatch array task: batch id is the ArrayJobId shared by all tasks
+    (45, util.Job(id=45, batch=True, array_job_id=42), {"slurm_job_id": 45, "slurm_batch_job_id": "42"}),
+    # plain sbatch job: batch id is the job id
+    (42, util.Job(id=42, batch=True), {"slurm_job_id": 42, "slurm_batch_job_id": "42"}),
+    # srun/salloc job: no batch label
+    (46, util.Job(id=46, batch=False), {"slurm_job_id": 46}),
+    # job no longer known to slurmctld: no batch label
+    (47, None, {"slurm_job_id": 47}),
+  ],
+)
+def test_job_labels(job_id, job, expected):
+  lkp = unittest.mock.Mock()
+  lkp.job.return_value = job
+  with unittest.mock.patch("resume.lookup", return_value=lkp):
+    assert resume.job_labels(job_id) == expected
+
+
 def test_get_resume_file_data_no_env():
   with unittest.mock.patch.dict(os.environ, {"SLURM_RESUME_FILE": ""}):
     assert resume.get_resume_file_data() is None
