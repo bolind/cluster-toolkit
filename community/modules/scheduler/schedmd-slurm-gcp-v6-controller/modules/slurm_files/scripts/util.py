@@ -1943,6 +1943,15 @@ class Job:
     required_nodes: Optional[str] = None
     job_state: Optional[str] = None
     duration: Optional[timedelta] = None
+    batch: bool = False  # submitted via sbatch (BatchFlag=1)
+    array_job_id: Optional[int] = None  # ArrayJobId, set only for job array tasks
+
+    @property
+    def batch_job_id(self) -> Optional[int]:
+        """Id of the sbatch submission: ArrayJobId for array tasks, else the job id."""
+        if not self.batch:
+            return None
+        return self.array_job_id if self.array_job_id is not None else self.id
 
 @dataclass(frozen=True)
 class NodeState:
@@ -2828,7 +2837,22 @@ class Lookup:
         else:
             required_nodes = None
 
-        return Job(id=job_id, duration=duration, name=name, job_state=job_state, required_nodes=required_nodes)
+        batch = bool((match := re.search(r"\bBatchFlag=(\d+)", job_info)) and int(match.group(1)))
+
+        if match := re.search(r"\bArrayJobId=(\d+)", job_info):
+            array_job_id = int(match.group(1))
+        else:
+            array_job_id = None
+
+        return Job(
+            id=job_id,
+            duration=duration,
+            name=name,
+            job_state=job_state,
+            required_nodes=required_nodes,
+            batch=batch,
+            array_job_id=array_job_id,
+        )
 
     @lru_cache
     def get_jobs(self) -> List[Job]:

@@ -166,6 +166,20 @@ def dws_flex_duration(dws_flex: NSDict, job_id: Optional[int]) -> int:
             log.info("Job TimeLimit cannot be less than 30 seconds or exceed one week")
     return max_duration
 
+def job_labels(job_id: Optional[int]) -> Optional[Dict[str, Any]]:
+    """Labels identifying the job a node is created for.
+
+    slurm_batch_job_id is set only for sbatch jobs. For job array tasks it is
+    the ArrayJobId, which all tasks share; otherwise it is the job id.
+    """
+    if not job_id:
+        return None
+    labels: Dict[str, Any] = {"slurm_job_id": job_id}
+    job = lookup().job(job_id)
+    if job and (batch_job_id := job.batch_job_id) is not None:
+        labels["slurm_batch_job_id"] = str(batch_job_id)
+    return labels
+
 def create_instances_request(nodes: List[str], placement_group: Optional[str], excl_job_id: Optional[int], is_job_request: bool):
     """Call regionInstances.bulkInsert to create instances"""
     assert 0 < len(nodes) <= BULK_INSERT_LIMIT
@@ -176,7 +190,7 @@ def create_instances_request(nodes: List[str], placement_group: Optional[str], e
 
     nodeset = lookup().node_nodeset(model)
     template = lookup().node_template(model)
-    labels = {"slurm_job_id": excl_job_id} if excl_job_id else None
+    labels = job_labels(excl_job_id)
 
     body = dict(
         count = len(nodes),
